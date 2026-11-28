@@ -21,7 +21,7 @@ export interface HqView {
   battles: DayBattle[];
   battleTotal: number;
   /** Recharge weekend only: the reserve (ready battles, next/previous recharge, recharges still to come, base left). */
-  reserve?: { ready: number; nextAt: number | null; prevAt: number; ahead: number; baseLeft: number };
+  reserve?: { ready: number; nextAt: number | null; prevAt: number; ahead: number; baseLeft: number; played: DayBattle[] };
   /** Seconds until the daily reset. */
   resetIn: number;
   /** Time the page is rendered at (app clock): the weekend event banner. */
@@ -82,7 +82,9 @@ function battleBox(cfg: Config, v: HqView): Html {
   const r = v.reserve;
   const tipText: Html | string =
     left > 0
-      ? `Il te reste ${left} ${left > 1 ? "batailles" : "bataille"} aujourd'hui !`
+      ? r && r.ready > 0
+        ? `Il te reste ${left + r.ready} batailles (${r.ready} en réserve) !`
+        : `Il te reste ${left} ${left > 1 ? "batailles" : "bataille"} aujourd'hui !`
       : r && r.ready > 0
         ? `Réserve : ${r.ready} ${r.ready > 1 ? "batailles" : "bataille"} sur ${RESERVE_MAX} !`
         : r && r.nextAt !== null
@@ -114,17 +116,33 @@ const RESERVE_JS_V = 1;
 
 /**
  * The reserve row of a recharge weekend (version F, spec 2026-11-25-recharge-week-end-design.md §4): `ready` GO tiles
- * (links to /b/opp like the day's), then the recharging tile (a GO tile without the tank, coloured up to `--p` %, the
- * rest desaturated, the chrono on top) when a recharge is still coming and the reserve is not full, then empty tiles.
+ * (links to /b/opp like the day's), then the slots already played, each showing its battle's result (Killian,
+ * 2026-11-28: the latest reserve battles, oldest first, grey slots before them when fewer were played). The first of
+ * these slots carries the recharge when one is still coming: coloured up to `--p` %, the rest desaturated, the chrono on
+ * top (a GO tile without the tank when the slot has no result).
  */
 function reserveRow(cfg: Config, v: HqView, r: NonNullable<HqView["reserve"]>): Html {
   const go = html`<div class="b bgo2"><div class="b_right bgo2_right"><a href="${armyUrl(cfg, v.army.host, "/b/opp")}" class="b_bg bgo2_bg" onmouseover="_.showTip('bat_tip','Lance une bataille de ta réserve !')" onmouseout="_.resetTip('bat_tip')"><img src="/img/bgo2.gif"/></a></div></div>`;
-  const cells: Html[] = Array.from({ length: r.ready }, () => go);
-  if (r.nextAt !== null && cells.length < RESERVE_MAX) {
-    const p = Math.max(0, Math.min(100, Math.round(((v.now - r.prevAt) / (r.nextAt - r.prevAt)) * 100)));
-    cells.push(html`<div class="b bgo2 recharging" data-from="${r.prevAt}" data-to="${r.nextAt}" data-now="${v.now}" style="--p:${p}"><div class="b_right bgo2_right"><span class="b_bg bgo2_bg"></span></div><i class="rest"></i><span class="clock">${chrono(Math.round((r.nextAt - v.now) / 1000))}</span></div>`);
-  }
-  while (cells.length < RESERVE_MAX) cells.push(html`<div class="b bgo2 empty"><div class="b_right bgo2_right"><span class="b_bg bgo2_bg"></span></div><i class="rest"></i></div>`);
+  const cells: Html[] = Array.from({ length: Math.min(r.ready, RESERVE_MAX) }, () => go);
+  const slots = RESERVE_MAX - cells.length;
+  const recent = slots > 0 ? r.played.slice(-slots) : [];
+  const used: (DayBattle | null)[] = [...Array.from({ length: slots - recent.length }, () => null), ...recent];
+  used.forEach((done, i) => {
+    const recharge = i === 0 && r.nextAt !== null;
+    const extra = recharge
+      ? html` recharging" data-from="${r.prevAt}" data-to="${r.nextAt}" data-now="${v.now}" style="--p:${Math.max(0, Math.min(100, Math.round(((v.now - r.prevAt) / (r.nextAt! - r.prevAt)) * 100)))}`
+      : html``;
+    const overlay = recharge ? html`<i class="rest"></i><span class="clock">${chrono(Math.round((r.nextAt! - v.now) / 1000))}</span>` : html``;
+    if (done) {
+      const k = done.win ? "bwin" : "bdefeat";
+      const text = done.win ? "Tu as remporté cette bataille !" : "Tu as perdu cette bataille !";
+      cells.push(html`<div class="b ${k}${extra}"><div class="b_right ${k}_right"><a href="${armyUrl(cfg, v.army.host, `/b/view/bat${done.n}`)}" class="b_bg ${k}_bg" onmouseover="_.showTip('bat_tip','${jsq(text)}')" onmouseout="_.resetTip('bat_tip')"><img src="/img/${k}.gif"/></a></div>${overlay}</div>`);
+    } else if (recharge) {
+      cells.push(html`<div class="b bgo2${extra}"><div class="b_right bgo2_right"><span class="b_bg bgo2_bg"></span></div>${overlay}</div>`);
+    } else {
+      cells.push(html`<div class="b bgo2 empty"><div class="b_right bgo2_right"><span class="b_bg bgo2_bg"></span></div><i class="rest"></i></div>`);
+    }
+  });
   return html`<div class="reserve-row">${raw(cells.map((c) => c.value).join(""))}</div>`;
 }
 

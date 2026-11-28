@@ -47,13 +47,17 @@ export function registerHq(pages: Hono<Env>, deps: Deps, homeError: HomeError, l
     const t = now();
     const day = dayKey(new Date(t), cfg.tzGame);
     const al = allowanceOf(db, cfg, army.id, troopers, t);
+    // the base battles fill the day row, the later ones were taken from the reserve (their results show in its row)
+    const dayBattles = o.locked ? [] : battlesOfDay(db, army.id, day);
     return {
       army,
       troopers,
       power: armyPower(troopers),
-      battles: o.locked ? [] : battlesOfDay(db, army.id, day).slice(0, al.base),
+      battles: dayBattles.slice(0, al.base),
       battleTotal: al.base,
-      ...(al.regen && !o.locked ? { reserve: { ready: al.reserve, nextAt: al.nextAt, prevAt: al.prevAt, ahead: al.ahead, baseLeft: al.baseLeft } } : {}),
+      ...(al.regen && !o.locked
+        ? { reserve: { ready: al.reserve, nextAt: al.nextAt, prevAt: al.prevAt, ahead: al.ahead, baseLeft: al.baseLeft, played: dayBattles.slice(al.base) } }
+        : {}),
       now: t,
       resetIn: Math.max(0, Math.round((nextResetAt(new Date(t), cfg.tzGame).getTime() - t) / 1000)),
       pendingRecruits: pendingRecruits(db, army.id),
