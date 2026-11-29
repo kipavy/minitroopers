@@ -274,7 +274,12 @@ qu'en développement : la procédure est décrite dans `tools/oracle/instrument/
 | sniper | Sniper Shot in Field 3 (M2010 Enhanced Sniper Rifle ESR) | qubodup | [freesound.org/s/855608](https://freesound.org/s/855608/) |
 | cannon | Tank fire Mixed.wav | GaryQ | [freesound.org/s/127845](https://freesound.org/s/127845/) |
 | knife | Large Swede Stab with Whoosh.wav | minituffy | [freesound.org/s/385966](https://freesound.org/s/385966/) |
-| punch | body_hit.wav | insanity54 | [freesound.org/s/276600](https://freesound.org/s/276600/) |
+| punch | Punch_02.wav | thefsoundman | [freesound.org/s/118513](https://freesound.org/s/118513/) |
+| punch-2 | Punch in the face | Huminaatio | [freesound.org/s/390462](https://freesound.org/s/390462/) |
+| kick | Hard Kick 2.wav | ethanchase7744 | [freesound.org/s/450279](https://freesound.org/s/450279/) |
+| bodyfall | bodyfall gym mat light impact pad | kyles | [freesound.org/s/637241](https://freesound.org/s/637241/) |
+| charge-rush | FX - Swoosh - Low Pitch | bolkmar | [freesound.org/s/475135](https://freesound.org/s/475135/) |
+| charge-hit | Layered Powerful Punch | Paul368 | [freesound.org/s/237982](https://freesound.org/s/237982/) |
 | throw | ThrowGrenadeCloth.ogg | Avreliy | [freesound.org/s/611613](https://freesound.org/s/611613/) |
 | explosion | explosion13.wav | V-ktor | [freesound.org/s/435416](https://freesound.org/s/435416/) |
 | explosion-big | Gun / Cannon / Explosion | SamsterBirdies | [freesound.org/s/580040](https://freesound.org/s/580040/) |

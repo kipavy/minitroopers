@@ -791,6 +791,36 @@ test("sound: lost after it ran (suspended, or closed by the browser), it comes b
   }
 });
 
+test("sound: a blow is heard at its impact, by the melee move announced before it (kick, Charge, Lutte), not when the attacker starts running", async (t) => {
+  if (skip(t)) return;
+  const page = await open({});
+  try {
+    const m = await page.evaluate(() => {
+      const S = (window as unknown as { MtSfx: { play(k: string, d: string, x: number): boolean; sounds(k: string, d: string): string[] } }).MtSfx;
+      const run = (cues: [string, string][]) => cues.map(([k, d]) => (S.play(k, d, 0.5), S.sounds(k, d).join(","))).join(" ");
+      return {
+        // cue orders recorded in a battle (Ruffle, x1): the blow comes 0.15 to 0.3 s after its move
+        punch: run([["melee", "0"], ["move", "run:8"], ["hit", "6"]]),
+        kick: run([["melee", "0"], ["move", "run:0"], ["anim", "kick"], ["hit", "6"]]),
+        punchAfterKick: run([["melee", "0"], ["hit", "6"]]),
+        charge: run([["skill", "63"], ["move", "run:12"], ["anim", "charge"], ["nodmg", "7"], ["hit", "7"]]),
+        wrestle: run([["charge", "0"], ["move", "run:7"], ["anim", "tomoe_nage"], ["hit", "7"], ["hit", "8"]]),
+        shotAfterCharge: run([["skill", "63"], ["anim", "charge"], ["fire", "1"], ["hit", "7"]]),
+      };
+    });
+    assert.deepEqual(m, {
+      punch: " run punch,punch-2",
+      kick: " run  kick",
+      punchAfterKick: " punch,punch-2",
+      charge: " run charge-rush charge-hit charge-hit",
+      wrestle: " run  bodyfall bodyfall",
+      shotAfterCharge: " charge-rush pistol bodyfall",
+    });
+  } finally {
+    await close(page);
+  }
+});
+
 test("sound: the cue -> sound map (one fire cue per bullet; weapons by family, projectiles (grenades, rockets, shells), explosions, deaths, the viewer's victory or defeat)", async (t) => {
   if (skip(t)) return;
   const page = await open({});
@@ -801,15 +831,15 @@ test("sound: the cue -> sound map (one fire cue per bullet; weapons by family, p
         ["fire", "1"], ["fire", "2"], ["fire", "3"], ["fire", "5"], ["fire", "6"], ["fire", "7"], ["fire", "8"], ["fire", "9"], ["fire", "10"],
         ["fire", "11"], ["fire", "13"], ["fire", "15"], ["fire", "17"], ["fire", "20"], ["fire", "21"], ["fire", "24"], ["fire", "25"], ["fire", "29"],
         ["fire", "31"], ["fire", "32"], ["fire", "33"], ["fire", "35"], ["fire", "37"],
-        ["melee", "0"], ["melee", "30"], ["melee", "36"], ["melee", "37"], ["grenade", "82"], ["grenade", "17"], ["grenade", "18"], ["grenade", "31"], ["grenade", "33"], ["skill", "83"], ["explosion", "grenade"], ["explosion", "big"],
-        ["reload", "start"], ["reload", "load"], ["hit", "0"], ["hit", "1"], ["hit", "3"], ["hit", "4"], ["hit", "6"], ["hit", "vehicle"], ["crit", "0"], ["miss", "9"], ["block", "0"],
+        ["melee", "0"], ["melee", "6"], ["melee", "30"], ["melee", "36"], ["melee", "37"], ["grenade", "82"], ["grenade", "17"], ["grenade", "18"], ["grenade", "31"], ["grenade", "33"], ["skill", "83"], ["explosion", "grenade"], ["explosion", "big"],
+        ["reload", "start"], ["reload", "load"], ["hit", "0"], ["hit", "1"], ["hit", "3"], ["hit", "4"], ["hit", "6"], ["hit", "7"], ["nodmg", "7"], ["hit", "8"], ["hit", "vehicle"], ["crit", "0"], ["miss", "9"], ["block", "0"],
         ["death", "0"], ["death", "2"], ["deploy", ""], ["wave", ""], ["end", "0"], ["end", "1"], ["move", ""], ["switch", ""],
         ["hit", "rat"], ["nodmg", "0"], ["nodmg", "5"], ["nodmg", "vehicle"], ["empty", "4"], ["heal", ""], ["jet", ""],
         ["pin", "83"], ["throw", "83"], ["detonate", "82"], ["detonate", "83"], ["detonate", "84"], ["detonate", "85"], ["detonate", "86"], ["detonate", "87"],
         ["detonate", "88"], ["detonate", "89"], ["detonate", "90"], ["detonate", "91"], ["detonate", "catch"],
         ["move", "run:20"], ["move", "rat:20"], ["move", "v0:30"], ["move", "v1:30"], ["move", "v2:30"], ["move", "v3:30"], ["move", "v4:30"], ["move", "v7:30"],
         ["anim", "ball"], ["anim", "land"], ["anim", "fly"], ["anim", "ground_crash"], ["anim", "pillule"], ["anim", "autoPique"], ["anim", "anti_poison"],
-        ["anim", "talky_walky"], ["anim", "voodoo"], ["anim", "dodge_punch"], ["anim", "lifted_up"], ["anim", "jump"], ["anim", "rat:fly"],
+        ["anim", "talky_walky"], ["anim", "voodoo"], ["anim", "dodge_punch"], ["anim", "lifted_up"], ["anim", "jump"], ["anim", "rat:fly"], ["anim", "charge"], ["anim", "kick"],
       ];
       return Object.fromEntries(q.map(([k, d]) => [k + ":" + d, S.sounds(k, d).join(",")]));
     });
@@ -818,15 +848,15 @@ test("sound: the cue -> sound map (one fire cue per bullet; weapons by family, p
       "fire:8": "rifle-double", "fire:9": "shotgun", "fire:10": "shotgun-dry", "fire:11": "assault", "fire:13": "assault", "fire:15": "rifle-auto",
       "fire:17": "rocket", "fire:20": "rocket", "fire:21": "mg", "fire:24": "mg", "fire:25": "sniper", "fire:29": "sniper", "fire:31": "cannon",
       "fire:32": "mg", "fire:33": "cannon", "fire:35": "mg", "fire:37": "",
-      "melee:0": "punch", "melee:30": "knife", "melee:36": "ratbite", "melee:37": "clownhit,clownlaugh", "grenade:82": "throw", "grenade:17": "rocket", "grenade:18": "rocket", "grenade:31": "cannon", "grenade:33": "cannon", "skill:83": "", "explosion:grenade": "explosion", "explosion:big": "explosion-big",
-      "reload:start": "magout", "reload:load": "reload", "hit:0": "hit", "hit:1": "", "hit:3": "hit", "hit:4": "", "hit:6": "punch", "hit:vehicle": "clang", "crit:0": "crit", "miss:9": "miss", "block:0": "whoosh",
+      "melee:0": "", "melee:6": "", "melee:30": "knife", "melee:36": "ratbite", "melee:37": "clownhit,clownlaugh", "grenade:82": "throw", "grenade:17": "rocket", "grenade:18": "rocket", "grenade:31": "cannon", "grenade:33": "cannon", "skill:83": "", "explosion:grenade": "explosion", "explosion:big": "explosion-big",
+      "reload:start": "magout", "reload:load": "reload", "hit:0": "hit", "hit:1": "", "hit:3": "hit", "hit:4": "", "hit:6": "punch,punch-2", "hit:7": "bodyfall", "nodmg:7": "bodyfall", "hit:8": "bodyfall", "hit:vehicle": "clang", "crit:0": "crit", "miss:9": "miss", "block:0": "whoosh",
       "death:0": "death,death-2", "death:2": "ratdeath", "deploy:": "deploy", "wave:": "deploy", "end:0": "victory", "end:1": "defeat", "move:": "", "switch:": "switch",
       "hit:rat": "ratpain,ratpain-2", "nodmg:0": "ricochet", "nodmg:5": "", "nodmg:vehicle": "clang", "empty:4": "empty", "heal:": "heal", "jet:": "jet",
       "pin:83": "pin", "throw:83": "throw", "detonate:82": "", "detonate:83": "flash", "detonate:84": "gas", "detonate:85": "clown", "detonate:86": "frag", "detonate:87": "shock",
       "detonate:88": "sticky", "detonate:89": "blessed", "detonate:90": "healgren", "detonate:91": "blackhole", "detonate:catch": "",
       "move:run:20": "run", "move:rat:20": "ratrun", "move:v0:30": "moto", "move:v1:30": "jeep", "move:v2:30": "tank", "move:v3:30": "heli", "move:v4:30": "bigtank", "move:v7:30": "",
       "anim:ball": "roll", "anim:land": "land", "anim:fly": "fly", "anim:ground_crash": "fall", "anim:pillule": "pill", "anim:autoPique": "syringe", "anim:anti_poison": "syringe",
-      "anim:talky_walky": "radio", "anim:voodoo": "voodoo", "anim:dodge_punch": "whoosh", "anim:lifted_up": "carry", "anim:jump": "", "anim:rat:fly": "",
+      "anim:talky_walky": "radio", "anim:voodoo": "voodoo", "anim:dodge_punch": "whoosh", "anim:lifted_up": "carry", "anim:jump": "", "anim:rat:fly": "", "anim:charge": "charge-rush", "anim:kick": "",
     });
   } finally {
     await close(page);

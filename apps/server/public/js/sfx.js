@@ -11,7 +11,13 @@
  *     11 Fusil d'assaut, 12 M16, 13 AK47, 14 FAMAS: assault   15 Thompson, 16 UMP: rifle-auto (lighter)
  *     21-24 heavy machine guns, minigun, 32 and 34 tank machine guns, 35 helicopter gun: mg
  *     25-29 snipers: sniper     0 Poings, 30 Couteau, 36 Dents de Rat, 37 Clown: silent (their blow is melee)
- *   melee:<weapon>  30 Couteau: knife; 36 Dents de Rat: ratbite; 37 Clown: clownhit / clownlaugh; other (fists, butt): punch
+ *   melee:<weapon>  sent when the attacker starts running to its target (~0.27 s before the blow): 30 Couteau: knife;
+ *                  36 Dents de Rat: ratbite; 37 Clown: clownhit / clownlaugh; other (fists, butt, kick): silent, their blow
+ *                  is heard at the impact (hit:6)
+ *   Blows (hit:6, hit:7 and their nodmg), by the last melee move announced (BLOW, kept 0.6 s at x1, ended by a new
+ *   melee, fire or skill cue): anim:kick, anim:ground_kick: hit:6 kick; skill:63 (Charge), anim:charge: the
+ *   rush charge-rush, then hit:7 / nodmg:7 (the target, and the charger when it bounces back) charge-hit; charge (Lutte, the
+ *   throw), anim:tomoe_nage: hit:7 / nodmg:7 bodyfall; otherwise hit:6 punch / punch-2, hit:7 bodyfall.
  *   grenade:<n>    a launcher's projectile leaves (its blast follows as explosion:grenade / big): 17-20 bazookas, rocket
  *                  launcher, Tube Infernal: rocket; 31, 33 tank cannons: cannon; any other: throw
  *   pin:<skill>    a hand grenade's throw starts (82-91): pin;  throw:<skill> it leaves the hand: throw
@@ -25,11 +31,11 @@
  *                  ground_crash (falls): fall; pillule (Twinoïde): pill; autoPique, anti_poison: syringe; talky_walky:
  *                  radio; voodoo: voodoo; dodge_punch, intercept: whoosh; lifted_up (carried): carry; others and rat:*: none
  *   reload:start magout, reload:load reload; empty:<weapon> empty; switch switch; heal heal
- *   hit:<DamageType> 0 bullet, 3 blade: hit; 6 melee, 7 wrestling, 8 fall: punch; hit:rat ratpain; hit:vehicle,
+ *   hit:<DamageType> 0 bullet, 3 blade: hit; 6 melee, 7 wrestling: see Blows; 8 fall: bodyfall; hit:rat ratpain; hit:vehicle,
  *   nodmg:vehicle: clang; nodmg:0 (a bullet on armour): ricochet; block: whoosh; 1 explosion (its blast is heard),
  *   2 crash, 4 poison, 5 shock: silent; crit: crit; miss: miss; death:2 (rat) ratdeath, other deaths: death
  *   deploy, wave: deploy; end:<winning side> victory if it is the viewer's side (mtSide), else defeat.
- *   Silent: carry, charge, skill (their animations have the sounds).
+ *   Silent: carry, charge (Lutte, entry 18), skill (their animations or impacts have the sounds).
  *
  * Loading: every sound is fetched at low priority right after the page has loaded and decoded on an OfflineAudioContext
  * (no user gesture needed); an AudioContext is tried at once (the browser lets it run when the site was interacted with,
@@ -69,6 +75,11 @@
     cannon: [0.9, 2, 40],
     knife: [0.8, 1, 40],
     punch: [0.7, 0, 40],
+    "punch-2": [0.7, 0, 40],
+    kick: [0.75, 0, 40],
+    bodyfall: [0.7, 0, 90],
+    "charge-rush": [0.6, 0, 400],
+    "charge-hit": [0.85, 1, 150],
     throw: [0.7, 0, 40],
     pin: [0.6, 0, 120],
     explosion: [0.95, 2, 40],
@@ -138,6 +149,21 @@
     talky_walky: "radio", voodoo: "voodoo", dodge_punch: "whoosh", intercept: "whoosh", lifted_up: "carry",
   };
 
+  // the melee move under way (kick, charge, wrestle), for the sound of its blow: { k, t (performance.now()) }
+  var BLOW_MS = 600;
+  var blow = null;
+  function noteBlow(kind, n) {
+    var k =
+      kind === "anim" && (n === "kick" || n === "ground_kick") ? "kick" :
+      (kind === "anim" && n === "charge") || (kind === "skill" && n === "63") ? "charge" :
+      (kind === "anim" && n === "tomoe_nage") || kind === "charge" ? "wrestle" : "";
+    if (k) blow = { k: k, t: w.performance.now() };
+    else if (kind === "melee" || kind === "fire" || kind === "skill") blow = null;
+  }
+  function blowNow() {
+    return blow && w.performance.now() - blow.t <= BLOW_MS / Math.max(1, speed) ? blow.k : "";
+  }
+
   function sounds(kind, detail) {
     var n = String(detail);
     var s;
@@ -145,7 +171,7 @@
       case "fire":
         return FIRE[Number(n)] ? [FIRE[Number(n)]] : [];
       case "melee":
-        return n === "30" ? ["knife"] : n === "36" ? ["ratbite"] : n === "37" ? ["clownhit", "clownlaugh"] : ["punch"];
+        return n === "30" ? ["knife"] : n === "36" ? ["ratbite"] : n === "37" ? ["clownhit", "clownlaugh"] : [];
       case "grenade":
         return [GRENADE[Number(n)] || "throw"];
       case "pin":
@@ -165,6 +191,7 @@
         s = VEHICLE[Number(s.slice(1))];
         return s && n.charAt(0) === "v" ? [s] : [];
       case "anim":
+        if (n === "charge") return ["charge-rush"];
         return ANIM[n] ? [ANIM[n]] : [];
       case "reload":
         return n === "load" ? ["reload"] : n === "start" ? ["magout"] : [];
@@ -177,8 +204,10 @@
       case "hit":
         if (n === "rat") return ["ratpain", "ratpain-2"];
         if (n === "vehicle") return ["clang"];
-        return n === "0" || n === "3" ? ["hit"] : n === "6" || n === "7" || n === "8" ? ["punch"] : [];
+        if (n === "6" || n === "7") return blowSounds(n);
+        return n === "0" || n === "3" ? ["hit"] : n === "8" ? ["bodyfall"] : [];
       case "nodmg":
+        if (n === "7") return blowSounds(n);
         return n === "vehicle" ? ["clang"] : n === "0" ? ["ricochet"] : [];
       case "block":
         return ["whoosh"];
@@ -195,6 +224,14 @@
         return [Number(n) === (typeof w.mtSide === "number" ? w.mtSide : 0) ? "victory" : "defeat"];
     }
     return [];
+  }
+
+  function blowSounds(n) {
+    var k = blowNow();
+    if (n === "6") {
+      return k === "kick" ? ["kick"] : ["punch", "punch-2"];
+    }
+    return k === "charge" ? ["charge-hit"] : ["bodyfall"];
   }
 
   var ctx = null;
@@ -330,6 +367,7 @@
 
   /** Plays the sound of a cue; true if one started (or will within 100 ms, once decoded). */
   function play(kind, detail, x) {
+    noteBlow(kind, String(detail)); // even muted: the blows that follow need it
     if (api.muted) return false;
     var names = sounds(kind, detail);
     if (!names.length) return false;

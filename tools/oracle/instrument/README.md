@@ -523,8 +523,8 @@ par `-importScript` ; le build de trace garde `HELPERS`, son SHA-256 est inchang
   | `reload` | `start` / `load` | entrées 3 (début du rechargement) / 4 (balles remises) |
   | `empty` | id d'arme | entrée 5 : arme à sec (en lecture, un changement d'arme suit) |
   | `fire` | id d'arme | entrée 8 : tir (les impacts suivent dans le même appel : `hit`…) |
-  | `melee` | id d'arme | entrée 9 : coup au contact |
-  | `charge` | id d'arme | entrée 18 : course vers la cible pour la frapper (l'impact vient plus tard : `hit`) |
+  | `melee` | id d'arme | entrée 9 : coup au contact (poings, crosse, couteau, coup de pied de Coup-de-tatane : `anim` `kick`), envoyé quand l'attaquant part vers sa cible ; l'impact vient ≈ 0,27 s plus tard (`hit` 6) |
+  | `charge` | id d'arme | entrée 18 : Lutte (`anim` `tomoe_nage`), l'ennemi est soulevé puis projeté (l'impact vient plus tard : `hit` 7). La compétence Charge (63) est l'entrée 16 (`skill` 63, puis `anim` `charge`, impact `hit` 7) |
   | `carry` | — | entrée 19 : un trooper en emporte un autre |
   | `grenade` | id d'arme (lance-roquettes, canons…) | entrée 10 : départ du projectile ; l'explosion suit (`explosion`) |
   | `explosion` | `grenade` / `big` | débris d'explosion : grenade ou roquette (16 éclats), frappe aérienne / avion (20) |
