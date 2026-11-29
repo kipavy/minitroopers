@@ -30,7 +30,7 @@
       backgroundColor: "#F2DDB8"
     };
     // Per-embed renderer choice (swfEmbed `renderer`). Ruffle's plain WebGL renderer has no BitmapData.draw (the
-    // troopers grid, the battle pause screen), so it is only requested where the SWF never draws.
+    // troopers grid, the battle pause screen, the recruits animation), so it is only requested where the SWF never draws.
     if (params.renderer) config.preferredRenderer = params.renderer;
     if (params.scale) config.scale = params.scale;
     if (params.menu !== undefined) config.menu = params.menu !== false && params.menu !== "false";
