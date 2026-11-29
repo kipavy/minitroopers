@@ -781,7 +781,8 @@ test("sound: lost after it ran (suspended, or closed by the browser), it comes b
       assert.equal(await page.textContent(".mtp-toast"), "Clique pour activer le son", `${lose}: the hint again`);
       await unlock(page);
       assert.ok(await running(), `${lose}: running again`);
-      await cue(page, [["explosion", "big", 0.5]]);
+      // a different sound each time: the same one again within its gap (80 ms) would be skipped
+      await cue(page, [lose === "suspend" ? ["explosion", "big", 0.5] : ["detonate", "86", 0.5]]);
       assert.equal((await audio(page)).started, before + 1, `${lose}: a cue plays`);
     }
     assert.equal((await audio(page)).ctx, 2, "the closed context replaced once");

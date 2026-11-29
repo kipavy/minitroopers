@@ -673,6 +673,7 @@ ofs0081:
             "pool":mtPoolN,
             "sfx":mtSfxN,
             "puff":mtPuffN,
+            "keep":[mtKept.length,mtKeepDropN],
             "tip":(§^\x05\x01!§.§xy\x04\x06§.§*#\x01§ != null && §^\x05\x01!§.§xy\x04\x06§.§*#\x01§.visible),
             "tipHold":mtTipHold,
             "waves":mtWaves,
@@ -1383,6 +1384,8 @@ ofs0081:
          mtPend = -1;
          mtStop = -1;
          mtPool = new Dictionary();
+         mtKept = [];
+         mtKeptAt = new Dictionary();
          mtWarmP = 0;
          mtWarmAt = 0;
          mtWarmK = 0;
@@ -2689,8 +2692,16 @@ ofs0081:
 
       // The animation clips of the troopers share pre-rendered frames by skin (§;io&§.§n6?\f\x02§, reference counted,
       // disposed when the count falls to 0 unless their keep flag §\x10)L\x13\x02§ is set). mtKeep sets that flag on the
-      // skin of every trooper on the field (each tick, mtClips): a skin is rendered once per battle, a restore that
-      // recreates a trooper finds its frames ready.
+      // skin of every trooper on the field (each tick, mtClips): a restore that recreates a trooper finds its skin. Every
+      // 40 ticks, mtKeepFrames drops the frames off screen of the skins no trooper of the battle wears any more: kept
+      // whole, the frames of every trooper met piled up over a long battle (a 19-wave mission: +380 MB in the player at
+      // the end; +150 MB with mtKeepFrames, flat from mid-battle), until a phone's browser killed the tab.
+      public static var mtKept:Array = [];
+      public static var mtKeptAt:Dictionary = new Dictionary();
+      public static var mtKeepT:int = 0;
+      // frames dropped (mtState().keep: [skins kept, frames dropped])
+      public static var mtKeepDropN:int = 0;
+
       public static function mtKeep() : void
       {
          var _loc1_:Array = mtGame == null ? null : mtGame.§`1\x1f*\x02§;
@@ -2700,13 +2711,67 @@ ofs0081:
          {
             return;
          }
+         mtKeepT++;
          while(_loc2_ < _loc1_.length)
          {
             _loc3_ = _loc1_[_loc2_].§\x05\x03\x1a\x01§;
             _loc2_++;
             if(_loc3_ != null && _loc3_.§=q2\x0e\x01§ != null)
             {
-               _loc3_.§=q2\x0e\x01§.§\x10)L\x13\x02§ = true;
+               _loc3_ = _loc3_.§=q2\x0e\x01§;
+               _loc3_.§\x10)L\x13\x02§ = true;
+               if(mtKeptAt[_loc3_] == null)
+               {
+                  mtKept.push(_loc3_);
+               }
+               mtKeptAt[_loc3_] = mtKeepT;
+            }
+         }
+         if(mtKeepT % 40 == 0)
+         {
+            mtKeepFrames();
+         }
+      }
+
+      // A skin no trooper of the battle wears any more (a body left on the ground, a trooper stashed by a restore) kept
+      // every frame its clips drew (run, shots, fall...) while it shows one: its frames not on screen are dropped (the
+      // slot emptied, not disposed: a Bitmap still holding one keeps it; a clip that needs it again draws it again, as
+      // the first time, §c+,Y§).
+      public static function mtKeepFrames() : void
+      {
+         var _loc1_:Dictionary = new Dictionary(true);
+         var _loc2_:* = §`\x0b\x01§.§\tnP+§.§;io&§.§kwVg\x02§.§C{+N§;
+         var _loc3_:* = null;
+         var _loc4_:int = 0;
+         var _loc5_:Array = null;
+         var _loc6_:int = 0;
+         while(_loc2_ != null)
+         {
+            _loc3_ = _loc2_.§)\x1e;\x01§;
+            _loc2_ = _loc2_.§|Icg§;
+            if(_loc3_.§-n\x01a\x01§ != null && _loc3_.§-n\x01a\x01§.bitmapData != null)
+            {
+               _loc1_[_loc3_.§-n\x01a\x01§.bitmapData] = true;
+            }
+         }
+         while(_loc4_ < mtKept.length)
+         {
+            _loc3_ = mtKept[_loc4_];
+            _loc4_++;
+            if(int(mtKeptAt[_loc3_]) == mtKeepT)
+            {
+               continue;
+            }
+            _loc5_ = _loc3_.§\x1a\b\x116\x02§;
+            _loc6_ = 0;
+            while(_loc6_ < _loc5_.length)
+            {
+               if(_loc5_[_loc6_] != null && _loc1_[_loc5_[_loc6_].§UK\r\x01§] == null)
+               {
+                  _loc5_[_loc6_] = null;
+                  mtKeepDropN++;
+               }
+               _loc6_++;
             }
          }
       }
