@@ -22,14 +22,23 @@ const WEAPON_FIELDS = ["aim", "ammo", "crit", "damageType", "dmax", "dmin", "fr"
 const SKILL_WEAPON = 2; // SkillType.WEAPON
 
 /**
- * Departures from the SWF text, each listed in docs/game/unverified.md:
- * - 107 Occupation: its "$" is money ("+1$ par jour", like the buildings table), not the trooper's name.
+ * Departures from the SWF text, each listed in docs/game/unverified.md (the quotes, desc2, stay the SWF's):
+ * - 78 Débordement: the SWF says "il pourra apparaître hors de la zone de déploiement" without the limit; the text is
+ *   ours, from the engine (Player.deploy: 3 extra squares next to the zone, not counted in the deploy points).
+ * - 107 Occupation: the SWF says "+1$ par jour de connexion", a leftover of the abandoned buildings; what the skill does
+ *   in battle is ours, from the engine (Player.evacuateZone: stays on the enemy deploy squares, 3 uses).
  * - 140 Semelles de plomb (only on the clown of the clown grenade): the SWF holds a developer note
  *   ("ne décolle pas sur FLY_TO ou KNOCKOUT"); the text below is ours, written from the engine
  *   (Trooper.isMovable / canBeMoved).
  */
-const LITERAL_DOLLAR = new Set([107]);
+const LITERAL_DOLLAR = new Set();
 const OURS = {
+  78: {
+    desc: "Si $ n'est pas à bord d'un véhicule, il peut être déployé juste à côté de la zone de déploiement, sans y prendre de place : jusqu'à 3 troopers de plus par vague",
+  },
+  107: {
+    desc: "Si $ se trouve sur la zone de déploiement ennemie au début d'une nouvelle vague, il y reste au lieu d'en être chassé et l'ennemi déploie un trooper de moins (3 vagues au maximum)",
+  },
   140: { desc: "$ ne peut être ni projeté, ni renversé, ni déplacé", desc2: "\"Avec mes grolles, même un obus ne me fait pas décoller.\"" },
 };
 
@@ -54,7 +63,7 @@ const weaponSheet = (w) =>
 
 const out = {};
 for (const s of skills) {
-  const { desc, desc2 } = OURS[s.id] ?? s;
+  const { desc, desc2 } = { ...s, ...OURS[s.id] };
   let body;
   if (desc || desc2) {
     const d = desc ? (LITERAL_DOLLAR.has(s.id) ? desc : desc.replaceAll("$", "<i>{name}</i>")) + "." : "";
