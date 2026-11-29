@@ -24,7 +24,9 @@ const SKILL_WEAPON = 2; // SkillType.WEAPON
 /**
  * Departures from the SWF text, each listed in docs/game/unverified.md (the quotes, desc2, stay the SWF's):
  * - 78 Débordement: the SWF says "il pourra apparaître hors de la zone de déploiement" without the limit; the text is
- *   ours, from the engine (Player.deploy: 3 extra squares next to the zone, not counted in the deploy points).
+ *   ours, from the engine (Player.deploy: 3 extra squares next to the zone, not counted in the deploy points, for a
+ *   trooper without a vehicle at its deployment (the vehicle is drawn per battle, setup.ts, and dropped when it does
+ *   not fit); the loop stops once the zone is full, vehicles first (cmpDeploy), then the deploy order).
  * - 107 Occupation: the SWF says "+1$ par jour de connexion", a leftover of the abandoned buildings; what the skill does
  *   in battle is ours, from the engine (Player.evacuateZone: stays on the enemy deploy squares, 3 uses).
  * - 140 Semelles de plomb (only on the clown of the clown grenade): the SWF holds a developer note
@@ -34,7 +36,7 @@ const SKILL_WEAPON = 2; // SkillType.WEAPON
 const LITERAL_DOLLAR = new Set();
 const OURS = {
   78: {
-    desc: "Si $ n'est pas à bord d'un véhicule, il peut être déployé juste à côté de la zone de déploiement, sans y prendre de place : jusqu'à 3 troopers de plus par vague",
+    desc: "Si $ est déployé à pied (sans véhicule pour ce combat), il apparaît juste à côté de la zone de déploiement sans y prendre de place : jusqu'à 3 troopers de plus par vague. Il doit sortir avant que la zone soit pleine : les véhicules sortent en premier, puis l'ordre de déploiement",
   },
   107: {
     desc: "Si $ se trouve sur la zone de déploiement ennemie au début d'une nouvelle vague, il y reste au lieu d'en être chassé et l'ennemi déploie un trooper de moins (3 vagues au maximum)",

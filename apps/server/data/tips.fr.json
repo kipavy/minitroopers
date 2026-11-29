@@ -313,7 +313,7 @@
  },
  "78": {
   "title": "Débordement",
-  "body": "Si <i>{name}</i> n'est pas à bord d'un véhicule, il peut être déployé juste à côté de la zone de déploiement, sans y prendre de place : jusqu'à 3 troopers de plus par vague. <em>\"Hi hi hi, je vais faire le tour ils seront bien attrapés.\"</em>"
+  "body": "Si <i>{name}</i> est déployé à pied (sans véhicule pour ce combat), il apparaît juste à côté de la zone de déploiement sans y prendre de place : jusqu'à 3 troopers de plus par vague. Il doit sortir avant que la zone soit pleine : les véhicules sortent en premier, puis l'ordre de déploiement. <em>\"Hi hi hi, je vais faire le tour ils seront bien attrapés.\"</em>"
  },
  "79": {
   "title": "Frénésie",
