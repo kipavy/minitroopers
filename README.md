@@ -101,6 +101,8 @@ les archives n'en gardent aucune trace.
 Actif par défaut sur toutes les pages de combat. Son interface reprend celle de BetterTrooper, avec l'accord de son
 développeur (voir Crédits). Il est intégré nativement : pas d'extension de navigateur.
 
+![Lecteur de combats amélioré : le combat en cours, la frise des vagues et le journal du combat à droite](docs/img/lecteur-combat.png)
+
 - **Chargement progressif** : le combat commence à se jouer dès sa première entrée, pendant que le jeu calcule la
   suite. Un voile en trois étapes couvre le chargement ; la partie de la frise pas encore calculée est hachurée
   (« simulation NN % ») et le journal attend la fin du calcul.
