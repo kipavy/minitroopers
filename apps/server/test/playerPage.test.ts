@@ -668,9 +668,9 @@ test("while loading: a click on the timeline does nothing", async (t) => {
 
 /** Counts AudioContexts, started / stopped sources and keeps the stereo panners (pan of each sound). */
 const SPY = `(() => {
-  const log = (window.audioLog = { ctx: 0, started: 0, stopped: 0, panners: [] });
+  const log = (window.audioLog = { ctx: 0, started: 0, stopped: 0, panners: [], list: [] });
   const AC = window.AudioContext;
-  window.AudioContext = class extends AC { constructor(o) { super(o); log.ctx++; } };
+  window.AudioContext = class extends AC { constructor(o) { super(o); log.ctx++; log.list.push(this); } };
   const P = AudioBufferSourceNode.prototype;
   const start = P.start, stop = P.stop;
   P.start = function (...a) { log.started++; return start.apply(this, a); };
@@ -757,6 +757,34 @@ test("sound: every sound decoded at load without a gesture, no console message; 
     await cue(page, [["carry", "", 0.5], ["charge", "30", 0.5], ["anim", "stand", 0.5], ["detonate", "82", 0.5]]);
     assert.equal((await audio(page)).started, 3, "silent cues");
     assert.deepEqual((page as unknown as { console: string[] }).console, []);
+    assert.deepEqual((page as unknown as { errors: string[] }).errors, []);
+  } finally {
+    await close(page);
+  }
+});
+
+test("sound: lost after it ran (suspended, or closed by the browser), it comes back at the next gesture and the hint shows again", async (t) => {
+  if (skip(t)) return;
+  const page = await open({ spy: true });
+  try {
+    await page.waitForFunction(() => (window as unknown as { MtSfx: { ready: boolean } }).MtSfx.ready === true, null, { timeout: 10000 });
+    await unlock(page);
+    const running = () => page.evaluate(() => (window as unknown as { MtSfx: { running(): boolean } }).MtSfx.running());
+    const last = () => "(window.audioLog.list[window.audioLog.list.length - 1])";
+    for (const lose of ["suspend", "close"] as const) {
+      await page.evaluate(`${last()}.${lose}()`);
+      await page.waitForFunction(() => !(window as unknown as { MtSfx: { running(): boolean } }).MtSfx.running());
+      await page.evaluate("document.querySelector('.mtp-toast') && (document.querySelector('.mtp-toast').textContent = '')");
+      const before = (await audio(page)).started;
+      await cue(page, [["fire", "13", 0.2]]);
+      assert.equal((await audio(page)).started, before, `${lose}: silent until a gesture`);
+      assert.equal(await page.textContent(".mtp-toast"), "Clique pour activer le son", `${lose}: the hint again`);
+      await unlock(page);
+      assert.ok(await running(), `${lose}: running again`);
+      await cue(page, [["explosion", "big", 0.5]]);
+      assert.equal((await audio(page)).started, before + 1, `${lose}: a cue plays`);
+    }
+    assert.equal((await audio(page)).ctx, 2, "the closed context replaced once");
     assert.deepEqual((page as unknown as { errors: string[] }).errors, []);
   } finally {
     await close(page);

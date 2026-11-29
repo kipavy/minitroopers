@@ -33,9 +33,10 @@
  *
  * Loading: every sound is fetched at low priority right after the page has loaded and decoded on an OfflineAudioContext
  * (no user gesture needed); an AudioContext is tried at once (the browser lets it run when the site was interacted with,
- * e.g. the click that opened the battle), else resumed at the first gesture anywhere (capture phase). A cue whose sound
- * is not decoded yet is played if it is ready within 100 ms, else dropped. onBlocked() is called once when a cue comes
- * while the browser still holds the sound back (player.js shows a hint).
+ * e.g. the click that opened the battle), else resumed at every gesture anywhere (capture phase), from any state other
+ * than running (Safari's "interrupted" included), and replaced if the browser closed it. A cue whose sound is not
+ * decoded yet is played if it is ready within 100 ms, else dropped. onBlocked() is called when a cue comes while the
+ * browser holds the sound back (player.js shows a hint), once per silence: again after the sound ran and was lost.
  * Mixing: each sound slightly re-pitched (±3 %), one of its takes at random, panned softly from x (±0.6); a master gain
  * into a compressor; at most 8 one-shot voices (a louder cue takes the place of the oldest quieter one); a sound is not
  * repeated within its gap (40 ms at ×1, wider at ×4 and more); loops: one per sound (a new cue extends it), at most
@@ -222,16 +223,26 @@
     onBlocked: null,
   });
 
-  /** The AudioContext: made at once (it runs if the browser allows it), resumed at a gesture otherwise. */
+  /**
+   * The AudioContext: made at once (it runs if the browser allows it), resumed at a gesture otherwise. A closed one
+   * (the browser dropped it) is replaced: the decoded sounds belong to no context and play on the new one.
+   */
   function context() {
-    if (ctx) return ctx;
+    if (ctx && ctx.state !== "closed") return ctx;
     var AC = w.AudioContext || w.webkitAudioContext;
     if (!AC) return null;
+    voices = [];
+    loops = {};
     try {
       ctx = new AC();
     } catch (e) {
+      ctx = null;
       return null;
     }
+    // Sound lost (suspended, iOS "interrupted"...): the hint may show again; back to running: it is earned again.
+    ctx.onstatechange = function () {
+      if (this === ctx && this.state === "running") told = false;
+    };
     var comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -14;
     comp.knee.value = 10;
@@ -244,15 +255,21 @@
     comp.connect(ctx.destination);
     return ctx;
   }
+  /**
+   * Any state other than running is resumed: "suspended", and also Safari's "interrupted" (a call, another app's
+   * audio, memory pressure, the tab in the background), which the old code never left: the battle stayed silent.
+   */
   function resume() {
-    if (api.muted || !ctx || ctx.state !== "suspended") return;
+    if (api.muted) return;
+    if (ctx && ctx.state === "closed") context();
+    if (!ctx || ctx.state === "running") return;
     var p = ctx.resume();
     if (p && p.catch) p.catch(function () {});
   }
+  // Every gesture tries (no userActivation gate: a tap the page saw late, or one Ruffle turned into a drag, still
+  // counts for the browser on its touchend / click).
   function unlock() {
     if (api.muted) return;
-    var ua = w.navigator.userActivation;
-    if (ua && !ua.isActive) return;
     if (context()) resume();
   }
   var GESTURES = ["pointerdown", "mousedown", "touchstart", "touchend", "pointerup", "keydown", "click"];
@@ -264,6 +281,7 @@
   }
   d.addEventListener("visibilitychange", again);
   w.addEventListener("focus", again);
+  w.addEventListener("pageshow", again); // back from the back/forward cache
 
   /** Every sound fetched (low priority, after the page) and decoded without a gesture, on an OfflineAudioContext. */
   function load() {
