@@ -83,16 +83,47 @@ ${fields}
 
 function skillList(v: SheetView): Html {
   const owned = new Set(v.sheet.skills);
+  const spare = new Set(v.sheet.equipment.filter((s) => !owned.has(s))); // left over: owned, not carried
   const name = v.trooper.name;
   const flashvars = clientParams(trooperData(v.trooper, v.army.faction, MINI_SWF));
   const icons = PLACEMENT.map((s) =>
-    owned.has(s) ? html`<li class="on" ${skillTip(s, name)} style="${skillIconStyle(s)}"></li>
-` : html`<li ${skillTip(s, name, false)} style="${skillIconStyle(s)}"></li>
+    owned.has(s)
+      ? html`<li class="on" ${skillTip(s, name)} style="${skillIconStyle(s)}"></li>
+`
+      : spare.has(s)
+        ? html`<li class="spare" ${skillTip(s, name, "spare")} style="${skillIconStyle(s)}"></li>
+`
+        : html`<li ${skillTip(s, name, false)} style="${skillIconStyle(s)}"></li>
 `,
   );
   return html`<ul class="skills"><li class="soldier">
 ${swfEmbed({ id: `swf_showtr_${v.slot}`, width: 72, height: 72, flashvars, objId: `showtr_${v.slot}` })}</li>
 ${icons}</ul>`;
+}
+
+/**
+ * Re-equip: the button opens a form (like « Renommer ») listing every owned item, the carried ones checked; the player
+ * keeps exactly `carry` of them (free and unlimited, as in the original). The form is ours: the original's was never
+ * archived. UNVERIFIED: the FR label "Rééquiper" ("Re-equip" in the EN capture only).
+ */
+function equipForm(cfg: Config, v: SheetView): Html {
+  const carried = new Set(v.sheet.skills);
+  const n = v.sheet.carry;
+  const checked = v.sheet.equipment.filter((s) => carried.has(s)).length;
+  const rows = v.sheet.equipment.map(
+    (s) => html`<label class="equipitem"><input type="checkbox" name="items" value="${s}"${carried.has(s) ? raw(' checked="checked"') : ""}/><span class="equipicon" ${skillTip(s, v.trooper.name)} style="${skillIconStyle(s)}"></span>${Data.skillRow(s).name}</label>
+`,
+  );
+  const check = `var f=$(this).closest('form'),c=f.find('input[name=items]:checked').length;f.find('.equipcount').text(c+' / ${n}');f[0].querySelector('input[type=submit]').disabled=c!==${n}`;
+  return html`<div class="but b3"><div class="but_right b3_right"><a class="but_bg b3_bg" href="#" onclick="$('#equip').toggle(); return false">Rééquiper</a></div></div>
+
+<form id="equip" class="equipform" style="display:none" action="${armyUrl(cfg, v.army.host, `/t/${v.slot}`)}"><p>Choisis les <strong>${n}</strong> objets que ${v.trooper.name} emporte au combat (<span class="equipcount">${checked} / ${n}</span>) :</p>
+<input type="hidden" name="equip" value="${v.key}"/>
+<div class="equiplist" onchange="${check}">
+${rows}</div>
+<input type="submit" value="Valider" class="button7"${checked === n ? "" : raw(' disabled="disabled"')}/>
+<input type="submit" value="Annuler" onclick="$('#equip').hide(); return false" class="button7"/></form>
+`;
 }
 
 /** The trooper sheet, from $EX/html/fr/t_0.html (ads, promos and the second "Plus de jeux" band left out). */
@@ -119,12 +150,7 @@ Nouveau nom :
 <input type="submit" value="Renommer" class="button7" onclick="return confirm('Confirmer cette action ?')"/>
 <input type="submit" value="Annuler" onclick="$('#rename').hide(); return false" class="button7"/></form>
 `;
-  // UNVERIFIED: the FR label of the re-equip link ("Re-equip" in the EN capture only).
-  const equip =
-    v.sheet.equipment.length > v.sheet.carry
-      ? html`<div class="but b3"><div class="but_right b3_right"><a class="but_bg b3_bg" href="${u(`/t/${v.slot}?equip=${v.key}`)}" onclick="return confirm('Confirmer cette action ?')">Rééquiper</a></div></div>
-`
-      : "";
+  const equip = v.sheet.equipment.length > v.sheet.carry ? equipForm(cfg, v) : "";
   const right = html`<div class="sheet">
 <table class="tablesheet"><tr><td>${skillList(v)}</td>
 <td class="sheetright">${upgrade}${rename}${equip}${configForm(cfg, v)}</td></tr></table></div>`;

@@ -1,6 +1,6 @@
 import type { Context, Hono } from "hono";
 import { formBody } from "../form.ts";
-import { Rand, describeTrooper, levelUpOptions, reequip } from "@mt/engine";
+import { describeTrooper, levelUpOptions } from "@mt/engine";
 import { levelUpCost } from "@mt/game";
 import type { Deps, Env } from "../app.ts";
 import { hasKey, queryParam } from "../session.ts";
@@ -18,6 +18,7 @@ const FLASH: Record<string, string> = {
   renamed: "Ce trooper a déjà été renommé.",
   length: `Le nom doit faire entre 1 et ${MAX_TROOPER_NAME} caractères.`,
   chars: "Le nom contient des caractères interdits.",
+  equip: "Choisis les objets à emporter, ni plus ni moins que ce que ton trooper peut porter.", // UNVERIFIED: our own text
 };
 
 
@@ -76,16 +77,18 @@ export function registerTrooper(pages: Hono<Env>, deps: Deps): void {
     }
     if (queryParam(c, "equip") !== undefined) {
       if (!hasKey(c, "equip")) return back();
-      // UNVERIFIED: the original re-equip draw is unknown; the kept carry-sized subset is drawn with a Rand seeded by
-      // (trooper seed, level), so revisiting at the same level gives the same set (no fishing) and a level-up re-draws.
-      reequipTrooper(db, o.army.id, slot, (t) => {
-        const inp = trooperInput(t);
-        const d = describeTrooper(inp);
+      // The player picks the kept set (form of the sheet): free and unlimited, `carry` distinct owned items exactly.
+      // Source: site-elements sitemap « le bouton ré-équiper […] vous permets de modifier les bonus que vous voudrez
+      // emporter […] L'action est gratuite et illimitée […] 3 équipements au maximum ».
+      const given = (c.req.queries("items") ?? []).map((x) => (/^[0-9]{1,3}$/.test(x) ? Number(x) : -1));
+      const ok = reequipTrooper(db, o.army.id, slot, (t) => {
+        const d = describeTrooper(trooperInput(t));
         if (d.equipment.length <= d.carry) return null;
-        const left = reequip(inp, new Rand(1 + ((t.seed * 2654435761 + t.choices.length * 40503) >>> 1) % 2147483646));
-        return { pref: { ...(t.pref ?? defaultTrooperPref()), selectedItems: d.equipment.filter((x) => !left.includes(x)) }, leftOver: left };
+        const kept = d.equipment.filter((x) => given.includes(x));
+        if (kept.length !== d.carry || given.length !== d.carry) return null; // unknown, duplicate or wrong count
+        return { pref: { ...(t.pref ?? defaultTrooperPref()), selectedItems: kept }, leftOver: d.equipment.filter((x) => !kept.includes(x)) };
       });
-      return back();
+      return back(ok ? undefined : "equip");
     }
     const err = queryParam(c, "err");
     const flash = err !== undefined && Object.hasOwn(FLASH, err) ? FLASH[err] : undefined; // never "constructor" & co.

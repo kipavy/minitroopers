@@ -54,7 +54,7 @@ Toutes les fonctionnalités joueur de l'original sont présentes, avec les même
   - d'améliorer le trooper ;
   - de choisir une compétence à la montée de niveau (2 choix, 3 avec Malin ; spécialisation au niveau 6) ;
   - de le renommer une seule fois ;
-  - de le rééquiper s'il porte plus de 3 objets ;
+  - de choisir les 3 objets qu'il emporte au combat quand il en possède plus (rééquipement gratuit et illimité) ;
   - de régler ses préférences d'IA, débloquées selon le niveau.
 - `/add` : achat d'un trooper au coût de la table originale (8, 24, 60… 2000), 12 troopers au maximum.
 - `/b/opp` : environ 5 adversaires de puissance proche, plus l'attaque d'une armée par son nom.

@@ -9,8 +9,6 @@ import {
   describeTrooper,
   generateTrooper,
   levelUpOptions,
-  Rand,
-  reequip,
   SKILL_CATEGORIES,
   SKILLS,
   WEAPONS,
@@ -150,24 +148,6 @@ test("defaultLeftOver: a trooper with 5 equipment keeps 3 (the first ones, or se
 test("defaultLeftOver: 3 equipment or fewer → []", () => {
   const t = findWithEquipment(3);
   assert.deepEqual(defaultLeftOver(t), []);
-  assert.deepEqual(reequip(t, new Rand(1)), []);
-});
-
-test("reequip: keeps 3 equipment, deterministic for a given Rand", () => {
-  const t = findWithEquipment(5);
-  const all = describeTrooper(t).equipment;
-  const seen = new Set<string>();
-  for (let s = 1; s <= 30; s++) {
-    const a = reequip(t, new Rand(s));
-    assert.deepEqual(reequip(t, new Rand(s)), a);
-    assert.equal(a.length, 2);
-    assert.ok(a.every((x) => all.includes(x)));
-    assert.deepEqual(a, all.filter((x) => a.includes(x)), "leftOver keeps skill order");
-    const sheet = describeTrooper({ ...t, pref: { ...t.pref!, leftOver: a } });
-    assert.equal(sheet.skills.filter(isEquipment).length, 3);
-    seen.add(a.join(","));
-  }
-  assert.ok(seen.size > 1, "different Rand seeds give different sets");
 });
 
 test("carryCapacity: 3, or 2 with skill 54 (Débardeur Bruce), even when 54 is left over", () => {
@@ -187,10 +167,6 @@ test("carryCapacity: 3, or 2 with skill 54 (Débardeur Bruce), even when 54 is l
   const lo54 = all.filter((s) => !without54.includes(s));
   assert.ok(lo54.includes(SKILLS.WIFE_BEATER));
   assert.equal(carryCapacity({ ...t, pref: { ...t.pref!, leftOver: lo54 } }), 2);
-  for (let s = 1; s <= 10; s++) {
-    const r = reequip(t, new Rand(s));
-    assert.equal(all.length - r.length, 2);
-  }
   const three54 = findWithEquipment(2, true);
   assert.deepEqual(defaultLeftOver(three54), []);
 });

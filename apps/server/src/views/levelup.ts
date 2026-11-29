@@ -59,11 +59,17 @@ export interface LevelUpNotice {
   trooper: string;
   level: number;
   skill: number;
+  /** Set when the new skill is an item beyond the carry capacity (it went to the reserve): the capacity. */
+  carry?: number;
 }
 
-/** HQ popup text after a choice (from hq-levelup.html). */
-export const levelUpNoticeText = (n: LevelUpNotice): Html =>
-  html`Félicitations ! Ton trooper <b>${n.trooper}</b> a atteint le niveau <b>${n.level}</b> et a appris la compétence <b>${Data.skillRow(n.skill).name}</b> !`;
+/** HQ popup text after a choice (from hq-levelup.html); the reserve line is ours. */
+export const levelUpNoticeText = (n: LevelUpNotice): Html => {
+  const full = Number.isInteger(n.carry)
+    ? html`<br/>${n.trooper} ne peut emporter que ${n.carry} objets au combat : ce nouvel objet est rangé en réserve. Passe par « Rééquiper » sur sa fiche pour choisir ceux qu'il emporte.`
+    : "";
+  return html`Félicitations ! Ton trooper <b>${n.trooper}</b> a atteint le niveau <b>${n.level}</b> et a appris la compétence <b>${Data.skillRow(n.skill).name}</b> !${full}`;
+};
 
 /** The popup body for the stored notices (JSON written by the level-up route), or null when there is none. Malformed rows are skipped. */
 export function notices(rows: readonly unknown[]): Html | null {

@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { choiceIndexForSkill, clientParams, describeTrooper, levelUpOptions, trooperData, upgradeCost } from "@mt/engine";
+import { choiceIndexForSkill, clientParams, defaultLeftOver, describeTrooper, levelUpOptions, trooperData, upgradeCost } from "@mt/engine";
 import { levelUpCost } from "@mt/game";
-import { armyByHost, trooperInput, troopersOf } from "../src/repo.ts";
+import { armyByHost, levelUpTo, trooperInput, troopersOf } from "../src/repo.ts";
+import { notices } from "../src/views/levelup.ts";
 import { MINI_SWF } from "../src/views/swf.ts";
 import { create, setup, type Client, type Env, type Mode } from "./helpers.ts";
 
@@ -25,6 +26,11 @@ const get = (env: Env, cl: Client, path: string, init: { method?: string; form?:
 };
 const credits = (env: Env, id: number): number => (env.db.prepare("SELECT credits FROM armies WHERE id = ?").get(id) as { credits: number }).credits;
 const trooper0 = (env: Env, id: number) => troopersOf(env.db, id)[0]!;
+/** Stores the leftOver a level-up would have written (fixtures set `choices` directly). */
+const settle = (env: Env, id: number): void => {
+  const t = trooper0(env, id);
+  env.db.prepare("UPDATE troopers SET left_over = ? WHERE id = ?").run(JSON.stringify(defaultLeftOver(trooperInput(t))), t.id);
+};
 const loc = (env: Env, mode: Mode, path: string): string => (mode === "path" ? `/a/warp${path}` : `http://warp.lvh.me:8080${path}`);
 
 for (const mode of MODES) {
@@ -229,16 +235,6 @@ for (const mode of MODES) {
     assert.equal((await get(env, cl, `/t/0?levelup=BADKEY&lv=1`)).status, 302);
   });
 
-  test(`[${mode}] re-equip is deterministic per level: same visit, same set; a level-up re-draws`, async () => {
-    const env = setup(mode);
-    const b = await army(env, { seed: 2, choices: new Array(12).fill(0) });
-    await get(env, b.cl, `/t/0?equip=${b.key}`);
-    const first = trooper0(env, b.id).leftOver;
-    for (let i = 0; i < 4; i++) await get(env, b.cl, `/t/0?equip=${b.key}`);
-    assert.deepEqual(trooper0(env, b.id).leftOver, first);
-    assert.equal(first!.length, 1);
-  });
-
   test(`[${mode}] config: weapon index, loc, target, move, ttype=5 -> targetType 1 / targetClass 5; locked ones ignored`, async () => {
     const env = setup(mode);
     // 15 choices: level 16, everything unlocked
@@ -283,21 +279,80 @@ for (const mode of MODES) {
     assert.ok(!lh.includes('name="ttype"') && !lh.includes('name="move"'));
   });
 
-  test(`[${mode}] re-equip: only offered above the carry capacity, stores a valid leftOver`, async () => {
+  test(`[${mode}] re-equip: only offered above the carry capacity; the player picks the carried set, free and unlimited`, async () => {
     const env = setup(mode);
     const { cl } = await army(env, { seed: 1000, choices: [] });
-    assert.ok(!(await (await get(env, cl, "/t/0")).text()).includes("?equip="));
+    assert.ok(!(await (await get(env, cl, "/t/0")).text()).includes('id="equip"'));
     const e2 = setup(mode);
     const b = await army(e2, { seed: 2, choices: new Array(12).fill(0) });
-    const html = await (await get(e2, b.cl, "/t/0")).text();
-    assert.ok(html.includes(`/t/0?equip=${b.key}`));
-    const res = await get(e2, b.cl, `/t/0?equip=${b.key}`);
-    assert.equal(res.headers.get("location"), loc(e2, mode, "/t/0"));
-    const t = trooper0(e2, b.id);
+    settle(e2, b.id);
+    const d0 = describeTrooper(trooperInput(trooper0(e2, b.id)));
+    const all = d0.equipment;
+    assert.equal(d0.carry, 3);
+    assert.equal(all.length, 4);
+    const html = plain(await (await get(e2, b.cl, "/t/0")).text());
+    assert.ok(html.includes(`<form id="equip" class="equipform" style="display:none" action="${loc(e2, mode, "/t/0")}">`));
+    assert.ok(html.includes(`<input type="hidden" name="equip" value="${b.key}"/>`));
+    // every owned item is listed, the carried ones checked
+    const boxes = [...html.matchAll(/<input type="checkbox" name="items" value="(\d+)"( checked="checked")?\/>/g)];
+    assert.deepEqual(boxes.map((m) => Number(m[1])), all);
+    assert.equal(boxes.filter((m) => m[2]).length, 3);
+    const pick = async (items: number[], k = b.key): Promise<Response> => get(e2, b.cl, `/t/0?equip=${k}${items.map((x) => `&items=${x}`).join("")}`);
+    for (const left of all) {
+      const kept = all.filter((x) => x !== left);
+      const res = await pick([...kept].reverse());
+      assert.equal(res.headers.get("location"), loc(e2, mode, "/t/0"));
+      const t = trooper0(e2, b.id);
+      assert.deepEqual(t.leftOver, [left]);
+      assert.deepEqual(t.pref!.selectedItems, kept);
+      const d = describeTrooper(trooperInput(t));
+      assert.deepEqual(d.skills.filter((s) => all.includes(s)).sort(), [...kept].sort());
+    }
+    // wrong count, duplicate, unowned item, bad key: refused, nothing changes
+    const before = trooper0(e2, b.id).leftOver;
+    const notOwned = [...Array(140).keys()].find((s) => !all.includes(s))!;
+    for (const bad of [all.slice(0, 2), all, [all[0]!, all[0]!, all[1]!], [all[0]!, all[1]!, notOwned], [all[0]!, all[1]!, -1]]) {
+      const res = await pick(bad);
+      assert.equal(res.headers.get("location"), loc(e2, mode, "/t/0?err=equip"), JSON.stringify(bad));
+      assert.deepEqual(trooper0(e2, b.id).leftOver, before);
+    }
+    assert.equal((await pick(all.slice(1), "BADKEY")).headers.get("location"), loc(e2, mode, "/t/0"));
+    assert.deepEqual(trooper0(e2, b.id).leftOver, before);
+    assert.equal((await get(e2, b.cl, "/t/0?err=equip")).status, 400);
+  });
+
+  test(`[${mode}] level-up: a new item beyond the capacity goes to the reserve, the carried ones stay, the notice says so`, async () => {
+    const env = setup(mode);
+    const b = await army(env, { seed: 1, choices: new Array(10).fill(0) });
+    const t = trooper0(env, b.id);
     const d = describeTrooper(trooperInput(t));
-    assert.equal(t.leftOver!.length, 1);
-    assert.equal(d.skills.filter((s) => d.equipment.includes(s)).length, d.carry);
-    assert.equal((await get(e2, b.cl, `/t/0?equip=BADKEY`)).status, 302);
+    assert.equal(d.equipment.length, d.carry);
+    const item = levelUpOptions(trooperInput(t)).shown.find((s) => !d.skills.includes(s) && describeTrooper({ ...trooperInput(t), choices: [...t.choices, choiceIndexForSkill(trooperInput(t), s)!] }).equipment.includes(s))!;
+    assert.ok(item !== undefined);
+    const r = levelUpTo(t, item)!;
+    assert.deepEqual(r.leftOver, [item]);
+    assert.deepEqual((r.notice as { carry?: number }).carry, 3);
+    assert.match(String(notices([r.notice])), /ne peut emporter que 3 objets au combat : ce nouvel objet est rangé en réserve/);
+    // a skill that is not an item: plain notice
+    const other = levelUpOptions(trooperInput(t)).shown.find((s) => s !== item)!;
+    const r2 = levelUpTo(t, other)!;
+    assert.equal((r2.notice as { carry?: number }).carry, undefined);
+    assert.doesNotMatch(String(notices([r2.notice])), /réserve/);
+  });
+
+  test(`[${mode}] sheet: an item left out of battle shows as owned but in reserve, not "not acquired"`, async () => {
+    const env = setup(mode);
+    const b = await army(env, { seed: 2, choices: new Array(12).fill(0) });
+    settle(env, b.id);
+    const t = trooper0(env, b.id);
+    const d = describeTrooper(trooperInput(t));
+    const spare = d.equipment.filter((s) => !d.skills.includes(s));
+    assert.equal(spare.length, 1);
+    const html = plain(await (await get(env, b.cl, "/t/0")).text());
+    const lis = [...html.matchAll(/<li class="spare" onmouseover="([^"]*)"[^>]*style="background : url\('\/img\/skills\.png'\) -(\d+)px -(\d+)px"><\/li>/g)];
+    assert.deepEqual(lis.map((m) => Number(m[2]) / 30 + (Number(m[3]) / 30) * 20), spare);
+    assert.ok(!lis[0]![1]!.includes(LOCKED));
+    assert.ok(lis[0]![1]!.includes("pas emporté au combat"));
   });
 
   test(`[${mode}] pages of another army or without a session never act`, async () => {
