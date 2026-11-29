@@ -611,7 +611,13 @@ par `-importScript` ; le build de trace garde `HELPERS`, son SHA-256 est inchang
     ses entrées change. Créer une peinture est le plus coûteux (≈ 10 ms natif, 7 à 40 ms sous le banc émulé ; un
     corps ≈ 40 ms natif) ; réutiliser ou raccrocher : 1 à 3 ms. Les images pré-rendues des peintures (cache
     `§;io&§.§n6?\f\x02§`, compté par référence, vidé à 0) reçoivent leur drapeau « garder » `§\x10)L\x13\x02§` (`mtKeep`,
-    à chaque tick) : une peinture n'est rendue qu'une fois par combat ;
+    à chaque tick) : une peinture n'est créée qu'une fois par combat. Toutes les 40 ticks, `mtKeepFrames` vide les
+    images hors écran des peintures qu'aucun trooper du combat ne porte plus (corps restés au sol, troopers en réserve) :
+    gardées entières, celles de chaque trooper croisé s'accumulaient (mission à 19 vagues, ×4 : +380 Mo dans le
+    lecteur à la fin, jusqu'à ce que le navigateur d'un téléphone tue l'onglet et que le combat reparte du début ; avec
+    `mtKeepFrames` : +150 Mo, stable dès le milieu du combat). La case est vidée, l'image n'est pas détruite (un `Bitmap`
+    qui la montre la garde) ; un clip qui en a de nouveau besoin la redessine (`§c+,Y§`). `mtState().keep` = [peintures
+    gardées, images vidées] ;
   - **pré-chauffage** (`mtWarm`, depuis `mtFrame`) : un trooper par image, **seulement en pause ou combat fini**, après le
     travail de l'image (jamais pendant la lecture : elle reste celle de `?v=6`), rien pendant les 20 images qui suivent
     un saut ; jamais un trooper à véhicule (ni réutilisable ni mis en réserve ; `mtStash` arrête son tween de flottement
