@@ -492,7 +492,7 @@ for (const mode of MODES) {
     const input = JSON.parse(row.input) as BattleInput;
     const total = simulateBattle(input).events.length;
     const page = await (await get(env, cl, "/b/view/bat1")).text();
-    assert.ok(page.includes('<script type="text/javascript" src="/js/sfx.js?v=3"></script>\n<script type="text/javascript" src="/js/player.js?v=8"></script>'));
+    assert.ok(page.includes('<script type="text/javascript" src="/js/sfx.js?v=4"></script>\n<script type="text/javascript" src="/js/player.js?v=8"></script>'));
     // the viewer's side (input side): its victory or defeat sound at the end (public/js/sfx.js)
     assert.equal(JSON.parse(/^var mtSide = (.*);$/m.exec(page)![1]!), input.attackerSide);
     assert.ok(page.indexOf("/js/player.js") < page.indexOf('<div id="swf_battle"'), "player.js before the embed (it wraps embedSWF)");

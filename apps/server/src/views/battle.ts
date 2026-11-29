@@ -91,7 +91,7 @@ var mtSide = ${raw(jsJson(v.side))};
 var mtShare = ${raw(jsJson(v.og?.url ?? null))};
 var mtDate = ${raw(jsJson(v.day ?? null))};
 </script>
-<script type="text/javascript" src="/js/sfx.js?v=3"></script>
+<script type="text/javascript" src="/js/sfx.js?v=4"></script>
 <script type="text/javascript" src="/js/player.js?v=8"></script>
 <div class="game mtp-game">${title}<div class="mtp-screen"><div class="mtp-stage">${swfEmbed({ id: "swf_battle", width: 720, height: 440, flashvars: v.flashvars, objId: "battle", opaque: true })}</div></div>
 <div id="mtp-bar" class="mtp-bar"></div></div>
