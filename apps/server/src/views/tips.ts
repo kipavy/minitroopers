@@ -17,9 +17,11 @@ export function skillIconStyle(skill: number): string {
  * scripts/gen-tips.mjs and checked against the archived pages); `{name}` stands for the trooper's name, escaped
  * here. A skill missing from the file falls back to its French name alone.
  */
-export function skillTip(skill: number, trooperName: string, owned = true): Html {
+export function skillTip(skill: number, trooperName: string, owned: boolean | "spare" = true): Html {
   const t = TIPS[String(skill)];
-  const locked = owned ? "" : `<div class="locked">Pas encore acquise</div>`;
+  // "spare": owned equipment beyond the carry capacity, kept out of battle (our own text).
+  const locked =
+    owned === "spare" ? `<div class="locked">Acquis, mais pas emporté au combat (bouton « Rééquiper »)</div>` : owned ? "" : `<div class="locked">Pas encore acquise</div>`;
   if (!t) return tip(Data.skillRow(skill).name, raw(locked));
   const body = t.body.replaceAll("{name}", esc(trooperName));
   return tip(t.title, raw(`${locked}<div class="s">${body}</div>`));

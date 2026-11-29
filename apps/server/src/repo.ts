@@ -1,7 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { ModeKind } from "./battleInput.ts";
 import { EPIC_MIN_RECRUITS, FACTIONS, MISSION_ATTEMPTS, RAID_MAX_PHASE, RATS_MAX, factionBattleArmy, type MissionType } from "@mt/game";
-import { Data, armyPower, choiceIndexForSkill, defaultLeftOver, type BattleInput, type BattleTrooperInput, type TrooperPref } from "@mt/engine";
+import { Data, armyPower, choiceIndexForSkill, defaultLeftOver, describeTrooper, type BattleInput, type BattleTrooperInput, type TrooperPref } from "@mt/engine";
 
 /** All SQL of the game tables lives here; routes and views only see these typed rows. */
 
@@ -333,8 +333,15 @@ export function levelUpTo(t: TrooperRow, skill: number): LevelUpDone | null {
   const idx = choiceIndexForSkill(input, skill);
   if (idx === null) return null;
   const choices = [...t.choices, idx];
-  const left = defaultLeftOver({ ...input, choices, pref: t.pref });
-  return { choices, leftOver: left.length > 0 || t.leftOver !== null ? left : null, notice: { trooper: t.name, level: choices.length + 1, skill } };
+  // The items carried before the level-up stay carried: a new item beyond the capacity goes to the reserve (and the
+  // notice says so) instead of silently taking the place of one the player kept.
+  const before = describeTrooper(input);
+  const carried = before.equipment.filter((s) => !before.leftOver.includes(s));
+  const left = defaultLeftOver({ ...input, choices, pref: { ...(t.pref ?? (Data.defaultPref() as TrooperPref)), selectedItems: carried } });
+  const after = describeTrooper({ ...input, choices });
+  const full = after.equipment.includes(skill) && after.equipment.length > after.carry;
+  const notice = { trooper: t.name, level: choices.length + 1, skill, ...(full ? { carry: after.carry } : {}) };
+  return { choices, leftOver: left.length > 0 || t.leftOver !== null ? left : null, notice };
 }
 
 /** Writes a level-up (and clears any pending mark) with its notice; call inside the transaction. */

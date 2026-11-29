@@ -26,7 +26,6 @@ export {
   describeTrooper,
   carryCapacity,
   levelUpOptions,
-  reequip,
 } from "./boundary/trooper.ts";
 export type { LevelUpOptions, TrooperSheet } from "./boundary/trooper.ts";
 export { armyPower, recruitCost, trooperLevel, upgradeCost } from "./boundary/economy.ts";

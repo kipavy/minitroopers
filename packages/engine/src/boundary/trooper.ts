@@ -1,6 +1,5 @@
-// Stage-2 boundary: trooper sheet, level-up offers and re-equip, all on top of the SWF Ghost
+// Stage-2 boundary: trooper sheet, level-up offers and equipment, all on top of the SWF Ghost
 // (logic.Ghost, see ../logic/ghost.ts) so that what the server shows is what the battle generates.
-import type { Rand } from "../core/rand.ts";
 import { skillWeapon } from "../data/data.ts";
 import type { BattleTrooperInput } from "../input/types.ts";
 import { Ghost } from "../logic/ghost.ts";
@@ -18,7 +17,7 @@ export interface TrooperSheet {
   skills: number[];
   /** Weapon enum of each WEAPON skill, skill order (= the `weapon` select of the /t page; no fists). */
   weapons: number[];
-  /** Every EQUIPMENT skill owned, carried or left over, skill order (input of re-equip). */
+  /** Every EQUIPMENT skill owned, carried or left over, skill order (what the re-equip form lists). */
   equipment: number[];
   /** `pref.leftOver` as given. */
   leftOver: number[];
@@ -119,20 +118,5 @@ export const defaultLeftOver = (t: BattleTrooperInput): number[] => {
     if (kept.length >= carry) break;
     if (!kept.includes(s)) kept.push(s);
   }
-  return items.filter((s) => !kept.includes(s));
-};
-
-/**
- * Re-equip (`/t/<n>?equip=`): a new random `carryCapacity`-subset of the trooper's equipment is
- * kept; returns the new leftOver (skill order), `[]` when everything fits.
- * UNVERIFIED: the original result was never captured ("re-rolls the equipped set"); the draw
- * (N × `rand.random(remaining)`) is ours.
- */
-export const reequip = (t: BattleTrooperInput, rand: Rand): number[] => {
-  const { items, carry } = equipmentOf(t);
-  if (items.length <= carry) return [];
-  const pool = items.slice();
-  const kept: number[] = [];
-  for (let k = 0; k < carry; k++) kept.push(pool.splice(rand.random(pool.length), 1)[0] as number);
   return items.filter((s) => !kept.includes(s));
 };

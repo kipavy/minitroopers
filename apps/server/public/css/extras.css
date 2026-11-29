@@ -7,6 +7,43 @@
 .sheet ul.skills li.on:hover, .sheet ul.skills li.soldier:hover {
 	opacity : 1;
 }
+/* Owned equipment left out of battle (beyond the carry capacity): between owned (1) and unowned (0.1). */
+.sheet ul.skills li.spare {
+	opacity : 0.5;
+	filter : grayscale(1);
+}
+.sheet ul.skills li.spare:hover {
+	opacity : 0.8;
+}
+/* Re-equip form (views/trooper.ts equipForm), under its button like the rename form. */
+.sheet form.equipform {
+	margin : 8px 0px;
+	font-size : 0.8em;
+}
+.sheet form.equipform p {
+	margin : 0px 0px 6px 0px;
+}
+.sheet form.equipform label.equipitem {
+	display : block;
+	margin : 3px 0px;
+	cursor : pointer;
+	line-height : 30px;
+}
+.sheet form.equipform label.equipitem input {
+	vertical-align : middle;
+	margin : 0px 6px 0px 0px;
+}
+.sheet form.equipform span.equipicon {
+	display : inline-block;
+	width : 30px;
+	height : 30px;
+	vertical-align : middle;
+	margin-right : 6px;
+}
+.sheet form.equipform input[type=submit]:disabled {
+	opacity : 0.4;
+	cursor : default;
+}
 .tipcontent .locked {
 	font-style : italic;
 	opacity : 0.7;
