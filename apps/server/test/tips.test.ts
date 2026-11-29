@@ -22,7 +22,7 @@ test("tips.fr.json holds a FR tooltip for every skill, by skill id", () => {
   assert.equal(tips["24"]!.title, "Bazooka M1"); // weapon sheet never archived, built like Data.weaponInfo
   // our text from the engine instead of the SWF's (107: "+1$ par jour de connexion", 78: no limit given)
   assert.ok(tips["107"]!.body.startsWith("Si <i>{name}</i> se trouve sur la zone de déploiement ennemie") && tips["107"]!.body.includes("3 vagues au maximum"));
-  assert.ok(tips["78"]!.body.includes("jusqu'à 3 troopers de plus par vague"));
+  assert.ok(tips["78"]!.body.includes("jusqu'à 3 troopers de plus par vague") && tips["78"]!.body.includes("avant que la zone soit pleine"));
   assert.ok(tips["78"]!.body.endsWith(`<em>"Hi hi hi, je vais faire le tour ils seront bien attrapés."</em>`)); // the SWF's quote kept
   assert.ok(!tips["140"]!.body.includes("FLY_TO")); // developer note replaced by our own text
   // No unreplaced name placeholder in the description part (quotes may hold money: "10$ que je lui fait…").
