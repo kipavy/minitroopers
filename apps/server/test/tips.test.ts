@@ -20,12 +20,15 @@ test("tips.fr.json holds a FR tooltip for every skill, by skill id", () => {
   assert.equal(tips["137"]!.title, "Coureur en zigzag"); // from the level-up page
   assert.ok(tips["137"]!.body.includes("<i>{name}</i>"));
   assert.equal(tips["24"]!.title, "Bazooka M1"); // weapon sheet never archived, built like Data.weaponInfo
-  assert.ok(tips["107"]!.body.startsWith("+1$ par jour")); // "$" is money there, not the trooper's name
+  // our text from the engine instead of the SWF's (107: "+1$ par jour de connexion", 78: no limit given)
+  assert.ok(tips["107"]!.body.startsWith("Si <i>{name}</i> se trouve sur la zone de déploiement ennemie") && tips["107"]!.body.includes("3 vagues au maximum"));
+  assert.ok(tips["78"]!.body.includes("jusqu'à 3 troopers de plus par vague"));
+  assert.ok(tips["78"]!.body.endsWith(`<em>"Hi hi hi, je vais faire le tour ils seront bien attrapés."</em>`)); // the SWF's quote kept
   assert.ok(!tips["140"]!.body.includes("FLY_TO")); // developer note replaced by our own text
   // No unreplaced name placeholder in the description part (quotes may hold money: "10$ que je lui fait…").
   for (const [id, t] of Object.entries(tips)) {
     assert.ok(t.title && t.body && !/undefined|null/.test(t.body), id);
-    if (id !== "107") assert.ok(!t.body.split("<em>")[0]!.includes("$"), id);
+    assert.ok(!t.body.split("<em>")[0]!.includes("$"), id);
   }
 });
 
